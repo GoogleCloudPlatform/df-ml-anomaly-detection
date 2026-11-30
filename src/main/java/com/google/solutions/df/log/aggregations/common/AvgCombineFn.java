@@ -25,8 +25,8 @@ public class AvgCombineFn extends CombineFn<Integer, AvgCombineFn.Accum, Double>
   public static final Logger LOG = LoggerFactory.getLogger(AvgCombineFn.class);
 
   public static class Accum implements Serializable {
-    Integer sum = 0;
-    Integer count = 0;
+    long sum = 0L;
+    long count = 0L;
 
     @Override
     public int hashCode() {
@@ -56,8 +56,11 @@ public class AvgCombineFn extends CombineFn<Integer, AvgCombineFn.Accum, Double>
 
   @Override
   public Accum addInput(Accum mutableAccumulator, Integer input) {
-    mutableAccumulator.sum += input;
-    mutableAccumulator.count++;
+    if (input == null) {
+      return mutableAccumulator;
+    }
+    mutableAccumulator.sum = Math.addExact(mutableAccumulator.sum, input.longValue());
+    mutableAccumulator.count = Math.addExact(mutableAccumulator.count, 1L);
     return mutableAccumulator;
   }
 
@@ -65,14 +68,17 @@ public class AvgCombineFn extends CombineFn<Integer, AvgCombineFn.Accum, Double>
   public Accum mergeAccumulators(Iterable<Accum> accumulators) {
     Accum merged = createAccumulator();
     for (Accum accum : accumulators) {
-      merged.sum += accum.sum;
-      merged.count += accum.count;
+      merged.sum = Math.addExact(merged.sum, accum.sum);
+      merged.count = Math.addExact(merged.count, accum.count);
     }
     return merged;
   }
 
   @Override
   public Double extractOutput(Accum accumulator) {
+    if (accumulator.count == 0L) {
+      return 0.0;
+    }
     return ((double) accumulator.sum) / accumulator.count;
   }
 }
